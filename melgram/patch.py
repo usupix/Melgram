@@ -183,6 +183,32 @@ def patch_identity():
     print("[melgram] %-55s %d файлов" % ("типы контактов в коде", hits))
 
 
+# ------------------------------------------------------------------ Android Gradle Plugin compatibility
+
+def patch_gradle_compat():
+    """AGP 9 removed android.defaults.buildfeatures.buildconfig.
+
+    The official source from 13.4.0 uses AGP 9.5.x but still ships that
+    obsolete global flag. Remove it only for AGP 9+; every Android module
+    that needs generated BuildConfig declares buildFeatures.buildConfig.
+    """
+    top = read(os.path.join(SRC, "build.gradle"))
+    m = re.search(r"com\\.android\\.tools\\.build:gradle:(\\d+)\\.", top)
+    major = int(m.group(1)) if m else 0
+    if major < 9:
+        return
+    path = os.path.join(SRC, "gradle.properties")
+    contents = read(path)
+    contents, count = re.subn(
+        r"(?m)^android\\.defaults\\.buildfeatures\\.buildconfig\\s*=.*(?:\\r?\\n|$)",
+        "", contents
+    )
+    if count:
+        write(path, contents)
+    print("[melgram] %-55s %d" %
+          ("совместимость с AGP %d (убрать старый buildconfig)" % major, count))
+
+
 # ------------------------------------------------------------------ build size
 
 def patch_abis():
@@ -714,6 +740,7 @@ def main():
     print("[melgram] исходники: " + SRC)
     patch_accounts()
     patch_identity()
+    patch_gradle_compat()
     patch_abis()
     patch_icon()
     patch_icon_set()
