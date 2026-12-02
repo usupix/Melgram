@@ -70,8 +70,8 @@ public class MelgramToneFragment extends UniversalFragment {
     @Override
     public boolean onFragmentCreate() {
         MessagesController mc = MessagesController.getInstance(currentAccount);
-        maxLenUs = Math.max(1, mc.ringtoneDurationMax) * 1_000_000L;
-        sizeMax = mc.ringtoneSizeMax > 0 ? mc.ringtoneSizeMax : 100 * 1024;
+        maxLenUs = Math.max(1, mc.config.ringtoneDurationMax.get()) * 1_000_000L;
+        sizeMax = mc.config.ringtoneSizeMax.get() > 0 ? mc.config.ringtoneSizeMax.get() : 100 * 1024;
         selLenUs = maxLenUs;
         if (!MelgramToneTools.canEncode()) {
             status = "Для сжатия звука нужен Android 10 или новее.";
