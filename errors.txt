@@ -1,0 +1,25 @@
+3745:C/C++:   468 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+3748:C/C++:   468 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+7424:C/C++:   468 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+7427:C/C++:   468 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+11115:C/C++:   468 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+11118:C/C++:   468 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+14861:C/C++:   468 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+14864:C/C++:   468 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+15612:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/build/intermediates/packaged_res/release/packageReleaseResources/values/values.xml:6983:4: Multiple substitutions specified in non-positional format of string resource string/NotificationTopicExceptionsDesctription_one. Did you mean to add the formatted="false" attribute?
+15613:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/build/intermediates/packaged_res/release/packageReleaseResources/values/values.xml:6984:4: Multiple substitutions specified in non-positional format of string resource string/NotificationTopicExceptionsDesctription_other. Did you mean to add the formatted="false" attribute?
+15652:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramToneFragment.java:73: error: cannot find symbol
+15657:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramToneFragment.java:74: error: cannot find symbol
+15662:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramToneFragment.java:74: error: cannot find symbol
+15674:> Task :TMessagesProj:compileReleaseJavaWithJavac FAILED
+16089:* What went wrong:
+16095:  /home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramToneFragment.java:73: error: cannot find symbol
+16100:  /home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramToneFragment.java:74: error: cannot find symbol
+16105:  /home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramToneFragment.java:74: error: cannot find symbol
+16121:* Exception is:
+16122:org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':TMessagesProj:compileReleaseJavaWithJavac' (registered by plugin 'com.android.internal.library').
+16181:Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Compilation failed; see the compiler output below.
+16185:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramToneFragment.java:73: error: cannot find symbol
+16190:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramToneFragment.java:74: error: cannot find symbol
+16195:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramToneFragment.java:74: error: cannot find symbol
+16346:BUILD FAILED in 52m 33s
