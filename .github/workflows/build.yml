@@ -64,14 +64,14 @@ jobs:
         id: plan
         env:
           EVENT: ${{ github.event_name }}
-          WANT: ${{ github.event_name == 'schedule' && 'последняя' || inputs.telegram || 'текущая' }}
+          WANT: ${{ (github.event_name == 'schedule' || github.event_name == 'push') && 'последняя' || inputs.telegram || 'текущая' }}
         run: |
           CUR=$(jq -r '.telegram_commit' update.json)
           BLOCKED=$(jq -r '.blocked.telegram_commit // ""' update.json)
-          LATEST=$(git ls-remote https://github.com/DrKLO/Telegram refs/heads/master | cut -f1)
+          LATEST=$(git ls-remote https://github.com/TelegramMessenger/Telegram-Android refs/heads/master | cut -f1)
           test -n "$LATEST"
           if [ "$WANT" = "текущая" ]; then TARGET=$CUR; else TARGET=$LATEST; fi
-          VERSION=$(curl -fsSL "https://raw.githubusercontent.com/DrKLO/Telegram/$TARGET/gradle.properties" | grep '^APP_VERSION_NAME=' | cut -d= -f2 | tr -d '\r')
+          VERSION=$(curl -fsSL "https://raw.githubusercontent.com/TelegramMessenger/Telegram-Android/$TARGET/gradle.properties" | grep '^APP_VERSION_NAME=' | cut -d= -f2 | tr -d '\r')
           test -n "$VERSION"
           SKIP=false
           if [ "$EVENT" = "schedule" ]; then
@@ -148,7 +148,7 @@ jobs:
       - name: Скачать исходники Telegram ${{ needs.plan.outputs.version }}
         run: |
           git init -q telegram && cd telegram
-          git remote add origin https://github.com/DrKLO/Telegram.git
+          git remote add origin https://github.com/TelegramMessenger/Telegram-Android.git
           git fetch -q --depth 1 origin "$TELEGRAM_COMMIT"
           git checkout -q FETCH_HEAD
           git submodule update --init --recursive --depth 1 --jobs 8 \
