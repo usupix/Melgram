@@ -193,14 +193,14 @@ def patch_gradle_compat():
     that needs generated BuildConfig declares buildFeatures.buildConfig.
     """
     top = read(os.path.join(SRC, "build.gradle"))
-    m = re.search(r"com\\.android\\.tools\\.build:gradle:(\\d+)\\.", top)
+    m = re.search(r"com\.android\.tools\.build:gradle:(\d+)\.", top)
     major = int(m.group(1)) if m else 0
     if major < 9:
         return
     path = os.path.join(SRC, "gradle.properties")
     contents = read(path)
     contents, count = re.subn(
-        r"(?m)^android\\.defaults\\.buildfeatures\\.buildconfig\\s*=.*(?:\\r?\\n|$)",
+        r"(?m)^android\.defaults\.buildfeatures\.buildconfig\s*=.*(?:\r?\n|$)",
         "", contents
     )
     if count:
