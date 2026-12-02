@@ -20,7 +20,7 @@ on:
       telegram:
         description: "Какую версию Telegram взять"
         type: choice
-        default: "текущая"
+        default: "последняя"
         options:
           - "текущая"
           - "последняя"
