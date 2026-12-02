@@ -64,7 +64,7 @@ jobs:
         id: plan
         env:
           EVENT: ${{ github.event_name }}
-          WANT: ${{ (github.event_name == 'schedule' || github.event_name == 'push') && 'последняя' || inputs.telegram || 'текущая' }}
+          WANT: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'pull_request') && 'последняя' || inputs.telegram || 'текущая' }}
         run: |
           CUR=$(jq -r '.telegram_commit' update.json)
           BLOCKED=$(jq -r '.blocked.telegram_commit // ""' update.json)
