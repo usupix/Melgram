@@ -405,14 +405,23 @@ def patch_features():
         (J + "ui/ActionBar/ActionBarLayout.java", r"headerShadowDrawable = getResources\(\)\.getDrawable\(R\.drawable\.header_shadow\)\.mutate\(\);",
          lambda m: "headerShadowDrawable = %s.noAppBarShadow() ? null : getResources().getDrawable(R.drawable.header_shadow).mutate();" % MC),
     ])
-    soft_feature("no_gooey_avatar", "без жидкой анимации аватара", [
-        (J + "ui/ProfileActivity.java", r"\} else \{(?=\s*\n\s*avatarGooey\.setPullProgress\(pullUpProgress\);)",
-         lambda m: "} else if (%s.noGooeyAvatar()) {\n"
-                   "            avatarGooey.setAlpha(MathUtils.clamp(1f - (pullUpProgress - 0.5f) / 0.5f, 0f, 1f));\n"
-                   "            avatarGooey.setBlurIntensity(0f);\n"
-                   "            avatarGooey.setGooeyEnabled(false);\n"
-                   "        } else {" % MC),
-    ])
+    profile_source = read(os.path.join(SRC, J + "ui/ProfileActivity.java"))
+    if "private void updateGooey()" in profile_source:
+        # Telegram 13.4 moved the avatar morphing into setHideProgress().
+        soft_feature("no_gooey_avatar", "без жидкой анимации аватара", [
+            (J + "ui/ProfileActivity.java",
+             r"if \(isTopic\) \{(?=\s*\n\s*avatarGooey\.setAlpha\(1f - v\);)",
+             lambda m: "if (isTopic || %s.noGooeyAvatar()) {" % MC),
+        ])
+    else:
+        soft_feature("no_gooey_avatar", "без жидкой анимации аватара", [
+            (J + "ui/ProfileActivity.java", r"\} else \{(?=\s*\n\s*avatarGooey\.setPullProgress\(pullUpProgress\);)",
+             lambda m: "} else if (%s.noGooeyAvatar()) {\n"
+                       "            avatarGooey.setAlpha(MathUtils.clamp(1f - (pullUpProgress - 0.5f) / 0.5f, 0f, 1f));\n"
+                       "            avatarGooey.setBlurIntensity(0f);\n"
+                       "            avatarGooey.setGooeyEnabled(false);\n"
+                       "        } else {" % MC),
+        ])
     soft_feature("no_media_preview", "без миниатюр в списке чатов", [
         (J + "ui/Cells/DialogCell.java", r"private int thumbsCount;", None),
         (J + "ui/Cells/DialogCell.java", r"public void updateMessageThumbs\(\) \{",
