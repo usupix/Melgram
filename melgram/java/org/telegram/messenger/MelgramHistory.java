@@ -49,6 +49,7 @@ public final class MelgramHistory {
         androidx.recyclerview.widget.RecyclerView.Adapter adapter=list.getAdapter();
         int position=list.getChildAdapterPosition(cell);
         if(adapter!=null&&position!=androidx.recyclerview.widget.RecyclerView.NO_POSITION) {
+          current.forceUpdate=true;
           adapter.notifyItemChanged(position);
         }
       });
@@ -91,7 +92,13 @@ public final class MelgramHistory {
         });
       });
     }
-    if(badges.size()>12000) { badges.clear(); badgeObservers.clear(); }
+    // Evict completed cache entries only; pending reads retain their observers.
+    if(badges.size()>12000) {
+      int removed=0;
+      for(java.util.Map.Entry<String,Integer> entry:badges.entrySet()) {
+        if(entry.getValue()>=0 && badges.remove(entry.getKey(),entry.getValue()) && ++removed>=2000)break;
+      }
+    }
     return 0;
   }
   private static int badgeState(int a,long dialog,int mid) {
@@ -626,7 +633,7 @@ public final class MelgramHistory {
     if(cell==null)return;
     // AyuGram-like dimmed bubbles, but retain readability and correct touch events.
     // Every message bind recalculates alpha so recycled cells return to normal.
-    float alpha=deleted?0.65f:1.0f;
+    float alpha=MelgramConfig.deletedBubbleAlpha(deleted);
     if(Math.abs(cell.getAlpha()-alpha)>0.01f)cell.setAlpha(alpha);
   }
 
@@ -654,11 +661,11 @@ public final class MelgramHistory {
     }
     int flags=statusForView(account,dialog,message.getId(),cell);
     boolean deleted=MelgramConfig.get(MelgramConfig.HISTORY_DELETES)&&(flags&2)!=0;
-    boolean edited=telegramEdited||(MelgramConfig.get(MelgramConfig.HISTORY_EDITS)&&(flags&1)!=0);
+    boolean edited=MelgramConfig.get(MelgramConfig.HISTORY_EDITS)&&(flags&1)!=0;
     styleDeletedBubble(cell,deleted);
     if(!deleted&&!edited)return time;
     // Marks are inside the measured timestamp; colors follow the native theme.
-    return (edited?"✎ ":"")+(deleted?"✕ ":"")+time;
+    return (edited?"\uE101 ":"")+(deleted&&MelgramConfig.get(MelgramConfig.HISTORY_DELETE_MARK)?"\uE100 ":"")+time;
   }
 
   public static ArrayList<Entry> forMessage(int a,long dialog,int mid){

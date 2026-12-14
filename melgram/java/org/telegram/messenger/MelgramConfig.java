@@ -37,6 +37,13 @@ public final class MelgramConfig {
     public static final String HISTORY_INLINE = "history_inline";
     public static final String HISTORY_BOTS = "history_bots";
     public static final String HISTORY_MEDIA = "history_media";
+    public static final String HISTORY_DIM_DELETED = "history_dim_deleted";
+    public static final String HISTORY_DELETE_MARK = "history_delete_mark";
+    public static final String HISTORY_DELETE_COLOR = "history_delete_color";
+
+    public static float deletedBubbleAlpha(boolean deleted) {
+        return deleted && get(HISTORY_DIM_DELETED) ? 0.65f : 1f;
+    }
 
     /** User-selected archive policy; account and dialog IDs are both part of the key. */
     public static boolean historyDialogEnabled(int account, long dialog) {
@@ -100,7 +107,7 @@ public final class MelgramConfig {
     }
 
     private static boolean defaultValue(String key) {
-        return SCROLL_TOP_BUTTON.equals(key) || GHOST_READ_AFTER_SEND.equals(key) || PROFILE_ID.equals(key) || RICH_PASTE.equals(key) || HISTORY_ENABLED.equals(key) || HISTORY_DELETES.equals(key) || HISTORY_EDITS.equals(key) || HISTORY_INLINE.equals(key);
+        return SCROLL_TOP_BUTTON.equals(key) || GHOST_READ_AFTER_SEND.equals(key) || PROFILE_ID.equals(key) || RICH_PASTE.equals(key) || HISTORY_ENABLED.equals(key) || HISTORY_DELETES.equals(key) || HISTORY_EDITS.equals(key) || HISTORY_INLINE.equals(key) || HISTORY_DIM_DELETED.equals(key) || HISTORY_DELETE_MARK.equals(key);
     }
 
     public static boolean get(String key) {

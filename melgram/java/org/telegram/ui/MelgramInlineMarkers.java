@@ -90,7 +90,7 @@ public final class MelgramInlineMarkers {
             }
             int flags=MelgramHistory.cachedStatus(account,message.getDialogId(),message.getId());
             boolean deleted=MelgramConfig.get(MelgramConfig.HISTORY_DELETES)&&(flags&2)!=0;
-            float alpha=deleted?0.65f:1.0f;
+            float alpha=MelgramConfig.deletedBubbleAlpha(deleted);
             boolean alphaChanged=Math.abs(cell.getAlpha()-alpha)>0.01f;
             // Edited messages also need a new measured timestamp string.
             if(flags==0&&!alphaChanged)continue;

@@ -550,6 +550,9 @@ def patch_features():
         (melgram_cell,
          r"if \(currentMessageObject\.messageOwner\.video_processing_pending\) \{\s*timeString = formatString\(R\.string\.ScheduledTimeApprox, timeString\);\s*\}",
          after("\n        timeString = org.telegram.messenger.MelgramHistory.formatAyuTime(currentAccount, messageObject, edited, timeString, this);")),
+        (melgram_cell, r"timeTextWidth = timeWidth = \(int\) Math\.ceil\(Theme\.chat_timePaint\.measureText\(currentTimeString, 0, currentTimeString == null \? 0 : currentTimeString\.length\(\)\)\);",
+         lambda m: "currentTimeString = org.telegram.ui.MelgramTimestampMarks.decorate(currentTimeString);\n        "
+                   "timeTextWidth = timeWidth = org.telegram.ui.MelgramTimestampMarks.measure(currentTimeString, Theme.chat_timePaint);"),
     ])
     # Telegram can temporarily mark an existing bot as unstarted if the first
     # cache load contains no messages. Reset that state when real history arrives.

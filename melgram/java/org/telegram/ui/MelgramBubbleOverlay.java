@@ -23,7 +23,9 @@ public final class MelgramBubbleOverlay {
         }
         int status = MelgramHistory.statusForView(
                 message.currentAccount, message.getDialogId(), message.getId(), cell);
-        if ((status & 3) == 0) {
+        int visible = (MelgramConfig.get(MelgramConfig.HISTORY_EDITS) ? 1 : 0)
+                | (MelgramConfig.get(MelgramConfig.HISTORY_DELETES) && MelgramConfig.get(MelgramConfig.HISTORY_DELETE_MARK) ? 2 : 0);
+        if ((status & visible) == 0) {
             pressed.remove(cell);
             return false;
         }
@@ -41,7 +43,9 @@ public final class MelgramBubbleOverlay {
             return true;
         }
 
-        boolean tracked = Boolean.TRUE.equals(pressed.remove(cell));
+        boolean tracked = Boolean.TRUE.equals(pressed.get(cell));
+        if (action == MotionEvent.ACTION_MOVE) return tracked;
+        pressed.remove(cell);
         if (action == MotionEvent.ACTION_UP && tracked && hit) {
             org.telegram.ui.ActionBar.BaseFragment fragment =
                     LaunchActivity.getSafeLastFragment();

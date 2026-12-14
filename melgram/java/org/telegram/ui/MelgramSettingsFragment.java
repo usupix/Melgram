@@ -59,6 +59,7 @@ public class MelgramSettingsFragment extends UniversalFragment {
     private static final int ID_HISTORY_BOTS = 605;
     private static final int ID_HISTORY_MEDIA = 606;
     private static final int ID_HISTORY_STORAGE = 607;
+    private static final int ID_APPEARANCE = 608;
 
     private static final String[] GHOST_TITLES = {"Не читать сообщения", "Не отправлять «печатает…»", "Не отправлять статус «в сети»", "Не читать истории"};
     private static final String[] GHOST_SUBTITLES = {
@@ -154,13 +155,14 @@ public class MelgramSettingsFragment extends UniversalFragment {
         items.add(UItem.asButtonCheck(ID_HISTORY_ENABLED, "Сохранять историю", "Локальный архив текста и подписей к медиа").setChecked(MelgramConfig.get(MelgramConfig.HISTORY_ENABLED)));
         items.add(UItem.asButtonCheck(ID_HISTORY_DELETES, "Удалённые сообщения", "Сохранять удалённые собеседником сообщения").setChecked(MelgramConfig.get(MelgramConfig.HISTORY_DELETES)));
         items.add(UItem.asButtonCheck(ID_HISTORY_EDITS, "История изменений", "Сохранять предыдущий текст сообщения").setChecked(MelgramConfig.get(MelgramConfig.HISTORY_EDITS)));
-        items.add(UItem.asButtonCheck(ID_HISTORY_INLINE, "Показывать удаления в чате", "Полупрозрачные архивные сообщения при повторной загрузке переписки, метки правок рядом со временем").setChecked(MelgramConfig.get(MelgramConfig.HISTORY_INLINE)));
+        items.add(UItem.asButtonCheck(ID_HISTORY_INLINE, "Показывать удаления в чате", "Архивные сообщения в переписке и метки рядом со временем").setChecked(MelgramConfig.get(MelgramConfig.HISTORY_INLINE)));
         items.add(UItem.asButtonCheck(ID_HISTORY_BOTS, "Сохранять сообщения ботов", "По умолчанию выключено: боты часто изменяют и удаляют сообщения").setChecked(MelgramConfig.get(MelgramConfig.HISTORY_BOTS)));
         items.add(UItem.asButtonCheck(ID_HISTORY_MEDIA,"Сохранять загруженные медиа","Только файлы, уже скачанные на устройство, до 32 МБ каждый").setChecked(MelgramConfig.get(MelgramConfig.HISTORY_MEDIA)));
         items.add(UItem.asButton(ID_HISTORY_VIEW, R.drawable.msg_edit, "Посмотреть историю"));
         items.add(UItem.asButton(ID_HISTORY_STORAGE, R.drawable.msg_delete, "Управление хранилищем"));
         items.add(UItem.asShadow("Данные сохраняются только на телефоне, отдельно от кеша. Секретные и самоуничтожающиеся сообщения не сохраняются."));
         items.add(UItem.asHeader("Оформление"));
+        items.add(UItem.asButton(ID_APPEARANCE, R.drawable.msg_palette, "Кастомизация сообщений"));
         for (int i = CHAT_OPTIONS.length; i < optionCount(); i++) {
             items.add(optionItem(i));
         }
@@ -259,6 +261,8 @@ public class MelgramSettingsFragment extends UniversalFragment {
             presentFragment(new MelgramToneFragment());
         } else if (item.id == ID_UPDATE) {
             MelgramUpdater.checkManual(getParentActivity());
+        } else if (item.id == ID_APPEARANCE) {
+            presentFragment(new MelgramAppearanceFragment());
         } else if (item.id == ID_HISTORY_VIEW) {
             presentFragment(new MelgramHistoryFragment());
         } else if (item.id == ID_HISTORY_STORAGE) {
