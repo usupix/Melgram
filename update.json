@@ -1,9 +1,9 @@
 {
   "version": "13.4.6",
-  "build": 113,
+  "build": 121,
   "telegram_commit": "4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7",
-  "apk_url": "https://github.com/usupix/Melgram/releases/download/v13.4.6-build113/Melgram-13.4.6.apk",
-  "release_page": "https://github.com/usupix/Melgram/releases/tag/v13.4.6-build113",
-  "built_at": "2026-12-08T14:42:19Z",
+  "apk_url": "https://github.com/usupix/Melgram/releases/download/v13.4.6-build121/Melgram-13.4.6.apk",
+  "release_page": "https://github.com/usupix/Melgram/releases/tag/v13.4.6-build121",
+  "built_at": "2026-12-14T22:59:57Z",
   "blocked": null
 }
