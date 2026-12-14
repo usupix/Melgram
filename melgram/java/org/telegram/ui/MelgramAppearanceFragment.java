@@ -16,13 +16,13 @@ import java.util.ArrayList;
 
 /** Telegram-native settings rows with a live, theme-aware message preview. */
 public final class MelgramAppearanceFragment extends UniversalFragment {
-    private static final int DIM = 1, MARK = 2;
+    private static final int DIM = 1, MARK = 2, REPLIES = 3;
     private static final int[] COLORS = {0, 0xffff3030, 0xffe53935, 0xffd81b60,
         0xffba24ce, 0xff8e44ec, 0xff5945e7, 0xff2667e8};
     private static final String[] NAMES = {"Цвет темы", "Красный", "Алый", "Розовый",
         "Пурпурный", "Фиолетовый", "Индиго", "Синий"};
     private LinearLayout preview, deleted, palette;
-    private TextView stamp;
+    private TextView stamp, quote;
     private Context context;
 
     @Override public View createView(Context context) {
@@ -37,6 +37,7 @@ public final class MelgramAppearanceFragment extends UniversalFragment {
     @Override protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asHeader("Персонализация"));
         items.add(UItem.asCustom(preview, 190));
+        items.add(UItem.asCheck(REPLIES, "Отключить цветные ответы").setChecked(MelgramConfig.get(MelgramConfig.NO_COLORED_REPLIES)).setEnabled(MelgramConfig.isAvailable("plain_replies")));
         items.add(UItem.asCheck(DIM, "Полупрозрачные удалёнки").setChecked(MelgramConfig.get(MelgramConfig.HISTORY_DIM_DELETED)));
         items.add(UItem.asCheck(MARK, "Метка удалёнок").setChecked(MelgramConfig.get(MelgramConfig.HISTORY_DELETE_MARK)));
         items.add(UItem.asCustom(palette, 58));
@@ -44,7 +45,7 @@ public final class MelgramAppearanceFragment extends UniversalFragment {
     }
 
     @Override protected void onClick(UItem item, View view, int position, float x, float y) {
-        String key = item.id == DIM ? MelgramConfig.HISTORY_DIM_DELETED : item.id == MARK ? MelgramConfig.HISTORY_DELETE_MARK : null;
+        String key = item.id == DIM ? MelgramConfig.HISTORY_DIM_DELETED : item.id == MARK ? MelgramConfig.HISTORY_DELETE_MARK : item.id == REPLIES && MelgramConfig.isAvailable("plain_replies") ? MelgramConfig.NO_COLORED_REPLIES : null;
         if (key == null) return;
         MelgramConfig.set(key, !MelgramConfig.get(key));
         updatePreview();
@@ -93,7 +94,7 @@ public final class MelgramAppearanceFragment extends UniversalFragment {
         right.bottomMargin = dp(8);
         preview.addView(sent,right);
         deleted = bubble(Theme.getColor(Theme.key_chat_inBubble));
-        TextView quote = text("│ Почему Melgram лучше?", 12, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+        quote = text("│ Почему Melgram лучше?", 12, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
         quote.setPadding(0,0,0,dp(5));
         deleted.addView(quote);
         deleted.addView(text("Потому что можно настроить всё под себя.", 15, in));
@@ -138,5 +139,6 @@ public final class MelgramAppearanceFragment extends UniversalFragment {
     private void updatePreview() {
         deleted.setAlpha(MelgramConfig.deletedBubbleAlpha(true));
         stamp.setText(MelgramTimestampMarks.preview(true, "10:19"));
+        quote.setTextColor(Theme.getColor(MelgramConfig.get(MelgramConfig.NO_COLORED_REPLIES) ? Theme.key_chat_inReplyNameText : Theme.key_windowBackgroundWhiteBlueText));
     }
 }

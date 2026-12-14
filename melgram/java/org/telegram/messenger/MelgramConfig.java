@@ -40,6 +40,7 @@ public final class MelgramConfig {
     public static final String HISTORY_DIM_DELETED = "history_dim_deleted";
     public static final String HISTORY_DELETE_MARK = "history_delete_mark";
     public static final String HISTORY_DELETE_COLOR = "history_delete_color";
+    public static final String NO_COLORED_REPLIES = "no_colored_replies";
 
     public static float deletedBubbleAlpha(boolean deleted) {
         return deleted && get(HISTORY_DIM_DELETED) ? 0.65f : 1f;

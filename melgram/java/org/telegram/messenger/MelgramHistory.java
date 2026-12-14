@@ -112,9 +112,9 @@ public final class MelgramHistory {
   private static SQLiteDatabase db(){
     Context ctx=ApplicationLoader.applicationContext;
     if(ctx==null)return null;
-    if(helper==null)helper=new SQLiteOpenHelper(ctx,"melgram_history.db",null,5){
+    if(helper==null)helper=new SQLiteOpenHelper(ctx,"melgram_history.db",null,6){
       public void onCreate(SQLiteDatabase d){
-        d.execSQL("CREATE TABLE messages(account INTEGER,dialog INTEGER,mid INTEGER,text TEXT,edit_date INTEGER,deleted INTEGER DEFAULT 0,msg_date INTEGER DEFAULT 0,sender_id INTEGER DEFAULT 0,is_out INTEGER DEFAULT 0,media_path TEXT,media_bytes INTEGER DEFAULT 0,PRIMARY KEY(account,dialog,mid))");
+        d.execSQL("CREATE TABLE messages(account INTEGER,dialog INTEGER,mid INTEGER,text TEXT,edit_date INTEGER,deleted INTEGER DEFAULT 0,msg_date INTEGER DEFAULT 0,sender_id INTEGER DEFAULT 0,is_out INTEGER DEFAULT 0,media_path TEXT,media_bytes INTEGER DEFAULT 0,reply_mid INTEGER DEFAULT 0,entities BLOB,PRIMARY KEY(account,dialog,mid))");
         d.execSQL("CREATE INDEX IF NOT EXISTS history_deleted_range ON messages(account,dialog,deleted,mid)");
         d.execSQL("CREATE TABLE events(account INTEGER,dialog INTEGER,mid INTEGER,kind INTEGER,before_text TEXT,after_text TEXT,time INTEGER)");
         d.execSQL("CREATE INDEX IF NOT EXISTS history_event_message ON events(account,dialog,mid,kind)");
@@ -138,6 +138,10 @@ public final class MelgramHistory {
           d.execSQL("CREATE INDEX IF NOT EXISTS history_media_lookup ON media_versions(account,dialog,mid,saved_at)");
           d.execSQL("INSERT OR IGNORE INTO media_versions(account,dialog,mid,path,bytes,saved_at) SELECT account,dialog,mid,media_path,media_bytes,strftime('%s','now')*1000 FROM messages WHERE media_path IS NOT NULL");
         }
+        if(a<6){
+          d.execSQL("ALTER TABLE messages ADD COLUMN reply_mid INTEGER DEFAULT 0");
+          d.execSQL("ALTER TABLE messages ADD COLUMN entities BLOB");
+        }
       }
     };
     return helper.getWritableDatabase();
@@ -157,15 +161,50 @@ public final class MelgramHistory {
     final long dialog,sender;
     final boolean outgoing;
     final String text,mediaSource;
+    final int replyMid;
+    final byte[] entities;
     String savedMedia;
-    Snapshot(int account,int id,int date,int editDate,long dialog,long sender,boolean outgoing,String text,String mediaSource){
+    Snapshot(int account,int id,int date,int editDate,long dialog,long sender,boolean outgoing,String text,String mediaSource,int replyMid,byte[] entities){
       this.account=account;this.id=id;this.date=date;this.editDate=editDate;
       this.dialog=dialog;this.sender=sender;this.outgoing=outgoing;
-      this.text=text;this.mediaSource=mediaSource;
+      this.text=text;this.mediaSource=mediaSource;this.replyMid=replyMid;this.entities=entities;
     }
   }
+  private static boolean canArchive(TLRPC.Message m){
+    return m!=null&&m.id>0&&m.ttl<=0&&m.ttl_period<=0&&!m.noforwards&&m.action==null
+      &&m.ephemeralAnchorMsgId==0&&m.ephemeralReceiverBotId==0
+      &&(m.media==null||(m.media.ttl_seconds<=0&&!(m.media instanceof TLRPC.TL_messageMediaPaidMedia)));
+  }
+  private static byte[] snapshotEntities(TLRPC.Message m,String text){
+    if(m.entities==null||m.entities.isEmpty()||m.entities.size()>512)return null;
+    org.telegram.tgnet.SerializedData data=new org.telegram.tgnet.SerializedData();
+    try{
+      ArrayList<TLRPC.MessageEntity> valid=new ArrayList<>();
+      for(TLRPC.MessageEntity e:m.entities)
+        if(e!=null&&e.offset>=0&&e.length>0&&e.offset<=text.length()&&e.length<=text.length()-e.offset)valid.add(e);
+      if(valid.isEmpty())return null;
+      data.writeInt32(valid.size());
+      for(TLRPC.MessageEntity e:valid)e.serializeToStream(data);
+      byte[] bytes=data.toByteArray();
+      return bytes.length<=65536?bytes:null;
+    }catch(Exception e){FileLog.e(e);return null;}finally{data.cleanup();}
+  }
+  private static void restoreEntities(TLRPC.Message msg,byte[] bytes){
+    if(bytes==null||bytes.length>65536)return;
+    org.telegram.tgnet.SerializedData data=new org.telegram.tgnet.SerializedData(bytes);
+    try{
+      int count=data.readInt32(true);
+      if(count<1||count>512)return;
+      ArrayList<TLRPC.MessageEntity> entities=new ArrayList<>();
+      for(int i=0;i<count;i++){
+        TLRPC.MessageEntity e=TLRPC.MessageEntity.TLdeserialize(data,data.readInt32(true),true);
+        if(e!=null&&e.offset>=0&&e.length>0&&e.offset<=msg.message.length()&&e.length<=msg.message.length()-e.offset)entities.add(e);
+      }
+      if(!entities.isEmpty()){msg.entities=entities;msg.flags|=TLRPC.MESSAGE_FLAG_HAS_ENTITIES;}
+    }catch(Exception e){FileLog.e(e);}finally{data.cleanup();}
+  }
   private static Snapshot snapshot(int a,TLRPC.Message m){
-    if(m==null||m.id<=0||m.ttl>0||m.noforwards||m.action!=null)return null;
+    if(!canArchive(m))return null;
     long did=MessageObject.getDialogId(m);
     if(did==0||DialogObject.isEncryptedDialog(did)||!MelgramConfig.historyDialogEnabled(a,did))return null;
     if(did>0&&!MelgramConfig.get(MelgramConfig.HISTORY_BOTS)){
@@ -191,7 +230,12 @@ public final class MelgramHistory {
         if(cached!=null&&cached.isFile()&&cached.length()>0)mediaSource=cached.getAbsolutePath();
       }catch(Throwable e){FileLog.e(e);}
     }
-    return new Snapshot(a,m.id,m.date,m.edit_date,did,sender,m.out,value,mediaSource);
+    int replyMid=0;
+    if(m.reply_to!=null&&m.reply_to.reply_to_msg_id>0&&!m.reply_to.reply_to_ephemeral
+      &&!m.reply_to.reply_to_scheduled&&!m.reply_to.forum_topic
+      &&(m.reply_to.reply_to_peer_id==null||DialogObject.getPeerDialogId(m.reply_to.reply_to_peer_id)==did)
+      &&(m.replyMessage==null||canArchive(m.replyMessage)))replyMid=m.reply_to.reply_to_msg_id;
+    return new Snapshot(a,m.id,m.date,m.edit_date,did,sender,m.out,value,mediaSource,replyMid,snapshotEntities(m,value));
   }
   private static void save(SQLiteDatabase d,Snapshot snap){
     String[] args={""+snap.account,""+snap.dialog,""+snap.id};
@@ -202,6 +246,7 @@ public final class MelgramHistory {
     v.put("account",snap.account);v.put("dialog",snap.dialog);v.put("mid",snap.id);
     v.put("text",snap.text);v.put("edit_date",snap.editDate);
     v.put("msg_date",snap.date);v.put("sender_id",snap.sender);v.put("is_out",snap.outgoing?1:0);
+    v.put("reply_mid",snap.replyMid);v.put("entities",snap.entities);
     if(snap.savedMedia!=null){
       long size=new java.io.File(snap.savedMedia).length();
       v.put("media_path",snap.savedMedia);
@@ -221,12 +266,9 @@ public final class MelgramHistory {
         event(d,snap.account,snap.dialog,snap.id,1,old,snap.text,snap.editDate*1000L);
       }
       d.update("messages",v,"account=? AND dialog=? AND mid=?",args);
-    }else if(deleted==0&&snap.savedMedia!=null){
-      // Cached attachment may arrive after the first message snapshot.
-      ContentValues media=new ContentValues();
-      media.put("media_path",snap.savedMedia);
-      media.put("media_bytes",new java.io.File(snap.savedMedia).length());
-      d.update("messages",media,"account=? AND dialog=? AND mid=?",args);
+    }else if(deleted==0&&snap.editDate>=oldEdit){
+      // Refresh metadata even when the visible text is unchanged (e.g. formatting-only edits).
+      d.update("messages",v,"account=? AND dialog=? AND mid=?",args);
     }
   }
   public static void capture(int account,TLRPC.Message message){
@@ -295,7 +337,7 @@ public final class MelgramHistory {
       int mid=item.getId();
       if(mid<=0||!candidates.contains(mid)||preserved.contains(mid))continue;
       TLRPC.Message m=item.messageOwner;
-      if(m.ttl>0||m.noforwards||m.action!=null)continue;
+      if(!canArchive(m))continue;
       preserved.add(mid);
       snapshots.add(m);
     }
@@ -374,9 +416,11 @@ public final class MelgramHistory {
       ||DialogObject.isEncryptedDialog(dialog)||loaded==null||loaded.size()<2)return;
     int min=Integer.MAX_VALUE,max=0;
     HashSet<Integer> present=new HashSet<>();
+    java.util.HashMap<Integer,TLRPC.Message> originals=new java.util.HashMap<>();
     for(MessageObject item:loaded){
       if(item==null||item.getId()<=0)continue;
       present.add(item.getId());
+      if(canArchive(item.messageOwner)&&item.getDialogId()==dialog)originals.put(item.getId(),item.messageOwner);
       min=Math.min(min,item.getId());max=Math.max(max,item.getId());
     }
     if(min>=max)return;
@@ -386,9 +430,10 @@ public final class MelgramHistory {
         SQLiteDatabase database=db();
         if(database==null)return;
         Cursor c=database.rawQuery(
-          "SELECT mid,text,msg_date,sender_id,is_out FROM messages "
-          +"WHERE account=? AND dialog=? AND deleted=1 AND mid>=? AND mid<=? AND msg_date>0 "
-          +"ORDER BY mid DESC LIMIT 60",
+          "SELECT m.mid,m.text,m.msg_date,m.sender_id,m.is_out,m.reply_mid,m.entities,r.text,r.msg_date,r.sender_id,r.is_out "
+          +"FROM messages m LEFT JOIN messages r ON r.account=m.account AND r.dialog=m.dialog AND r.mid=m.reply_mid "
+          +"WHERE m.account=? AND m.dialog=? AND m.deleted=1 AND m.mid>=? AND m.mid<=? AND m.msg_date>0 "
+          +"ORDER BY m.mid DESC LIMIT 60",
           new String[]{""+account,""+dialog,""+min,""+max});
         try{
           while(c.moveToNext()){
@@ -423,6 +468,30 @@ public final class MelgramHistory {
                 peer.chat_id=-sender;msg.from_id=peer;
               }
               msg.flags|=TLRPC.MESSAGE_FLAG_HAS_FROM_ID;
+            }
+            restoreEntities(msg,c.getBlob(6));
+            int replyId=c.getInt(5);
+            if(replyId>0&&replyId!=mid){
+              TLRPC.Message source=originals.get(replyId);
+              if(source==null&&!c.isNull(7)&&c.getInt(8)>0){
+                TLRPC.TL_message quote=new TLRPC.TL_message();
+                quote.id=replyId;quote.dialog_id=dialog;quote.date=c.getInt(8);
+                quote.message=c.getString(7);quote.out=c.getInt(10)==1;
+                quote.peer_id=msg.peer_id;
+                long author=c.getLong(9);
+                if(author==0&&quote.out)author=UserConfig.getInstance(account).getClientUserId();
+                if(author==0&&dialog>0)author=dialog;
+                if(author>0){TLRPC.TL_peerUser peer=new TLRPC.TL_peerUser();peer.user_id=author;quote.from_id=peer;}
+                else if(author<0&&isChannel){TLRPC.TL_peerChannel peer=new TLRPC.TL_peerChannel();peer.channel_id=-author;quote.from_id=peer;}
+                else if(author<0){TLRPC.TL_peerChat peer=new TLRPC.TL_peerChat();peer.chat_id=-author;quote.from_id=peer;}
+                if(quote.from_id!=null)quote.flags|=TLRPC.MESSAGE_FLAG_HAS_FROM_ID;
+                source=quote;
+              }
+              if(source!=null){
+                TLRPC.TL_messageReplyHeader header=new TLRPC.TL_messageReplyHeader();
+                header.reply_to_msg_id=replyId;header.flags=1<<4;
+                msg.reply_to=header;msg.replyMessage=source;msg.flags|=TLRPC.MESSAGE_FLAG_REPLY;
+              }
             }
             MessageObject wrapper=new MessageObject(account,msg,true,false);
             restored.add(wrapper);

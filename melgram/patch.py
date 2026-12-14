@@ -554,6 +554,22 @@ def patch_features():
          lambda m: "currentTimeString = org.telegram.ui.MelgramTimestampMarks.decorate(currentTimeString);\n        "
                    "timeTextWidth = timeWidth = org.telegram.ui.MelgramTimestampMarks.measure(currentTimeString, Theme.chat_timePaint);"),
     ])
+    soft_feature("plain_replies", "отключить цветные ответы", [
+        (J + "ui/Components/ReplyMessageLine.java",
+         r"final boolean dark = resourcesProvider != null \? resourcesProvider\.isDark\(\) : Theme\.isCurrentThemeDark\(\);(?=\s*if \(messageObject != null && !\(messageObject\.isOutOwner\(\) \|\| type == TYPE_CODE\))",
+         after("\n        if (type == TYPE_REPLY && messageObject != null && org.telegram.messenger.MelgramConfig.get(org.telegram.messenger.MelgramConfig.NO_COLORED_REPLIES)) {\n"
+               "            reversedOut = false; hasColor2 = hasColor3 = false; sponsored = false;\n"
+               "            emojiDocumentId = 0; stickerDocumentId = 0;\n"
+               "            if (emoji != null) emoji.set(0, true);\n"
+               "            if (sticker != null) sticker.set(0, true);\n"
+               "            boolean out = messageObject.isOutOwner();\n"
+               "            color1 = color2 = color3 = Theme.getColor(out ? Theme.key_chat_outReplyLine : Theme.key_chat_inReplyLine, resourcesProvider);\n"
+               "            nameColor = Theme.getColor(out ? Theme.key_chat_outReplyNameText : Theme.key_chat_inReplyNameText, resourcesProvider);\n"
+               "            backgroundColor = Theme.multAlpha(color1, dark ? 0.12f : 0.10f);\n"
+               "            if (messageObject.shouldDrawWithoutBackground()) { color1 = color2 = color3 = Color.WHITE; backgroundColor = Color.TRANSPARENT; nameColor = Theme.getColor(Theme.key_chat_stickerReplyNameText, resourcesProvider); }\n"
+               "            emojiColor = getColor(); return nameColorAnimated.set(nameColor);\n"
+               "        }")),
+    ])
     # Telegram can temporarily mark an existing bot as unstarted if the first
     # cache load contains no messages. Reset that state when real history arrives.
     soft_feature("bot_start_existing", "убрать кнопку запуска в активном чате бота", [
