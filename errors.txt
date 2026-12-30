@@ -1,0 +1,40 @@
+3546:C/C++:   467 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+3549:C/C++:   467 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+7036:C/C++:   467 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+7039:C/C++:   467 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+10420:C/C++:   467 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+10423:C/C++:   467 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+13894:C/C++:   467 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+13897:C/C++:   467 |             throwNewJavaIllegalArgumentException(env, "Unknown data saving constant: " + dataSaving);
+14532:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/build/intermediates/packaged_res/release/packageReleaseResources/values/values.xml:7142:4: Multiple substitutions specified in non-positional format of string resource string/NotificationTopicExceptionsDesctription_one. Did you mean to add the formatted="false" attribute?
+14533:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/build/intermediates/packaged_res/release/packageReleaseResources/values/values.xml:7143:4: Multiple substitutions specified in non-positional format of string resource string/NotificationTopicExceptionsDesctription_other. Did you mean to add the formatted="false" attribute?
+14567:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramGhost.java:83: error: cannot find symbol
+14575:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:211: error: cannot find symbol
+14580:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:328: error: cannot find symbol
+14585:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:447: error: cannot find symbol
+14590:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:447: error: cannot find symbol
+14595:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:450: error: cannot find symbol
+14600:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:450: error: cannot find symbol
+14605:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:453: error: cannot find symbol
+14610:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:453: error: cannot find symbol
+14615:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:461: error: cannot find symbol
+14620:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:461: error: cannot find symbol
+14625:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:464: error: cannot find symbol
+14630:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:464: error: cannot find symbol
+14635:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:467: error: cannot find symbol
+14640:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:467: error: cannot find symbol
+14645:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:484: error: cannot find symbol
+14650:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:484: error: cannot find symbol
+14655:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:485: error: cannot find symbol
+14660:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:485: error: cannot find symbol
+14665:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:486: error: cannot find symbol
+14670:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:486: error: cannot find symbol
+14675:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramHistory.java:725: error: cannot find symbol
+14680:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramSettingsFragment.java:190: error: cannot find symbol
+14685:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramSettingsFragment.java:213: error: cannot find symbol
+14690:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramRevisionChatFragment.java:205: error: cannot find symbol
+14695:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramRevisionChatFragment.java:205: error: cannot find symbol
+14700:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramRevisionChatFragment.java:210: error: cannot find symbol
+14705:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramRevisionChatFragment.java:210: error: cannot find symbol
+14710:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramRevisionChatFragment.java:213: error: cannot find symbol
+14715:/home/runner/work/Melgram/Melgram/telegram/TMessagesProj/src/main/java/org/telegram/ui/MelgramRevisionChatFragment.java:213: error: cannot find symbol
