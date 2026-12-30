@@ -5,5 +5,11 @@
   "apk_url": "https://github.com/usupix/Melgram/releases/download/v13.4.6-build121/Melgram-13.4.6.apk",
   "release_page": "https://github.com/usupix/Melgram/releases/tag/v13.4.6-build121",
   "built_at": "2026-12-14T22:59:57Z",
-  "blocked": null
+  "blocked": {
+    "telegram_version": "13.5.0",
+    "telegram_commit": "6121048fa20114a8a44534ffad0758a5587be63d",
+    "message": "Вышла новая версия Telegram 13.5.0, но в ней изменилось много функций, и Melgram не может обновиться автоматически.\n\nДля обновления напишите @miku_gf.",
+    "contact": "miku_gf",
+    "since": "2026-12-30T11:32:14Z"
+  }
 }
