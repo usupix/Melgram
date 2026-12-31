@@ -207,9 +207,15 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$sdk/sdkmanager" "system-images;android-30;google_apis;x86_64" "emulator" >/dev/null
+          "$sdk/sdkmanager" "system-images;android-30;google_apis;x86_64" "emulator" "platform-tools" >/dev/null
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb version
+          adb start-server
           echo no | "$sdk/avdmanager" create avd -n melgram -k 'system-images;android-30;google_apis;x86_64' -f
           "$ANDROID_HOME/emulator/emulator" -avd melgram -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >/tmp/emulator.log 2>&1 &
+          emupid=$!
+          trap 'tail -100 /tmp/emulator.log || true' ERR
+          kill -0 "$emupid"
           timeout 300 adb wait-for-device
           timeout 300 bash -c 'until adb shell getprop sys.boot_completed | tr -d "\r" | grep -qx 1; do sleep 2; done'
           adb shell input keyevent 82
