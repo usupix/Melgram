@@ -20,6 +20,7 @@ env:
 
 jobs:
   preview:
+    if: ${{ !startsWith(github.event.head_commit.message, 'smoke-only ') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -193,13 +194,42 @@ jobs:
   launch:
     name: APK startup smoke test (no real account)
     needs: preview
+    if: ${{ !cancelled() && (needs.preview.result == 'success' || (needs.preview.result == 'skipped' && startsWith(github.event.head_commit.message, 'smoke-only '))) }}
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
+      - name: Choose verified preview artifact
+        id: source
+        env:
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run="$GITHUB_RUN_ID"
+          if [[ "$HEAD_MESSAGE" == "smoke-only "* ]]; then
+            # Only reuse a successful builder from this workflow, on the same branch,
+            # when all changes since its APK are limited to this workflow file.
+            title=${HEAD_MESSAGE%%$'\n'*}
+            [[ "$title" =~ ^smoke-only[[:space:]]([0-9]+)$ ]]
+            run=${BASH_REMATCH[1]}
+            repo="repos/$GITHUB_REPOSITORY"
+            wf=".github/workflows/preview-1350.yml"
+            meta=$(gh api "$repo/actions/runs/$run")
+            jq -e --arg branch "$GITHUB_REF_NAME" --arg wf "$wf" '.event=="push" and .head_branch==$branch and .path==$wf' <<<"$meta" >/dev/null
+            src=$(jq -er .head_sha <<<"$meta")
+            gh api "$repo/actions/runs/$run/jobs" | jq -e 'any(.jobs[]; .name=="preview" and .conclusion=="success")' >/dev/null
+            gh api "$repo/compare/$src...$GITHUB_SHA" | jq -e --arg wf "$wf" '.status=="ahead" and (.files|length)==1 and .files[0].filename==$wf' >/dev/null
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: Melgram-13.5.0-test-arm64
           path: out
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run }}
       - name: Cold-start the uploaded APK on Android
         shell: bash
         run: |
@@ -211,12 +241,24 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb version
           adb start-server
-          echo no | "$sdk/avdmanager" create avd -n melgram -k 'system-images;android-30;google_apis;x86_64' -f
+          export ANDROID_USER_HOME="$RUNNER_TEMP/melgram-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$sdk/avdmanager" create avd --force --name melgram --package 'system-images;android-30;google_apis;x86_64' --path "$ANDROID_AVD_HOME/melgram.avd" --device pixel
+          test -s "$ANDROID_AVD_HOME/melgram.avd/config.ini"
+          # Legacy/new Android command-line tools can write the same index to different roots.
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-30\n' "$ANDROID_AVD_HOME/melgram.avd" > "$ANDROID_AVD_HOME/melgram.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx melgram
           "$ANDROID_HOME/emulator/emulator" -avd melgram -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >/tmp/emulator.log 2>&1 &
           emupid=$!
           trap 'tail -100 /tmp/emulator.log || true' ERR
-          kill -0 "$emupid"
-          timeout 300 adb wait-for-device
+          for _ in {1..150}; do
+            kill -0 "$emupid"
+            if adb devices | grep -E '^emulator-[0-9]+[[:space:]]+device$' >/dev/null; then break; fi
+            sleep 2
+          done
+          timeout 10 adb wait-for-device
           timeout 300 bash -c 'until adb shell getprop sys.boot_completed | tr -d "\r" | grep -qx 1; do sleep 2; done'
           adb shell input keyevent 82
           adb shell getprop ro.product.cpu.abilist | grep -F 'arm64-v8a' || { echo "::error::This system image lacks ARM64 translation; runtime not verified"; exit 1; }
