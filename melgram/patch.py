@@ -244,6 +244,51 @@ def copy_tree(src_dir, dst_dir):
     return count
 
 
+def adapt_generated_tl():
+    """13.5 generates a subset of the schema. Rewrite only our copied Java
+    overlays, never upstream sources. Earlier Telegram keeps its own TL types.
+    """
+    cm = read(os.path.join(JAVA, "org/telegram/tgnet/ConnectionsManager.java"))
+    if "private void sendRequestInternal(TLMethod<?> object," not in cm:
+        return
+    names = {
+        "TLRPC." + t: "TLGen_" + t for t in ("User", "Chat", "Dialog", "InputPeer")
+    }
+    names.update({
+        "TLRPC.TL_peer" + t: "TLGen_Peer_peer" + t for t in ("User", "Chat", "Channel")
+    })
+    for name in ("messages_readHistory", "messages_readMessageContents",
+                 "channels_readHistory", "channels_readMessageContents",
+                 "messages_readEncryptedHistory", "messages_readDiscussion",
+                 "messages_setTyping", "messages_setEncryptedTyping",
+                 "messages_sendMultiMedia", "messages_forwardMessages"):
+        names["TLRPC.TL_" + name] = "TLMethod_" + name
+    names.update({
+        "TL_stories.TL_stories_readStories": "TLMethod_stories_readStories",
+        "TL_stories.TL_stories_incrementStoryViews": "TLMethod_stories_incrementStoryViews",
+        "TL_account.updateStatus": "TLMethod_account_updateStatus",
+        "TLRPC.TL_inputPeerSelf": "TLGen_InputPeer_inputPeerSelf",
+        "TLRPC.TL_messages_affectedMessages": "TLGen_messages_AffectedMessages",
+    })
+    token = re.compile(r"\b(?:" + "|".join(map(re.escape, names)) + r")\b")
+    for path in sorted(glob.glob(os.path.join(JAVA, "org/telegram/*/Melgram*.java"))):
+        old = read(path)
+        java = token.sub(lambda m: names[m.group(0)], old)
+        if os.path.basename(path) == "MelgramGhost.java":
+            # 13.5 represents Boolean responses as boxed scheme enums.
+            java = java.replace("new TLRPC.TL_boolTrue()", "new TLEnumObject<>(TLGen_Bool.boolTrue)")
+            java = java.replace("TLObject req;", "TLMethod<?> req;")
+            java = java.replace("import org.telegram.tgnet.tl.TL_stories;", "import org.telegram.tgnet.TLEnumObject;")
+            java = java.replace("import org.telegram.tgnet.tl.TL_account;", "import org.telegram.tgnet.TLMethod;")
+        if java != old:
+            # Generated classes live in one package; import exactly the ones used.
+            imports = sorted(set(re.findall(r"\b(?:TLGen|TLMethod)_\w+", java)))
+            java = java.replace(";\n", ";\n\n" + "\n".join(
+                "import org.telegram.tlgen.%s;" % name for name in imports) + "\n", 1)
+            write(path, java)
+    print("[melgram] model overlay adapted to generated TL schema")
+
+
 def patch_icon():
     n = copy_tree(os.path.join(HERE, "res"), RES)
     print("[melgram] %-55s %d файлов" % ("иконка и ресурсы Melgram", n))
@@ -376,9 +421,9 @@ def patch_features():
                "                        }" % MC)),
     ])
     soft_feature("ask_before_call", "спрашивать перед звонком", [
-        (J + "ui/Components/AlertsCreator.java", r"public static void createCallDialogAlert\(BaseFragment fragment, TLRPC\.User user, boolean videoCall\)", None),
+        (J + "ui/Components/AlertsCreator.java", r"public static void createCallDialogAlert\(BaseFragment fragment, (?:TLRPC\.User|TLGen_User) user, boolean videoCall\)", None),
         (J + "ui/Components/voip/VoIPHelper.java",
-         r"public static void startCall\(TLRPC\.User user, boolean videoCall, boolean canVideoCall, final Activity activity, TLRPC\.UserFull userFull, AccountInstance accountInstance\) \{",
+         r"public static void startCall\((?:TLRPC\.User|TLGen_User) user, boolean videoCall, boolean canVideoCall, final Activity activity, (?:TLRPC\.UserFull|TLGen_UserFull) userFull, AccountInstance accountInstance\) \{",
          after("\n\t\tif (user != null && %s.shouldAskBeforeCall(user.id) && activity instanceof org.telegram.ui.LaunchActivity) {\n"
                "\t\t\torg.telegram.ui.ActionBar.BaseFragment melgramLast = ((org.telegram.ui.LaunchActivity) activity).getActionBarLayout().getLastFragment();\n"
                "\t\t\tif (melgramLast != null) {\n"
@@ -462,7 +507,7 @@ def patch_features():
     ])
     soft_feature("ghost_mode", "режим призрака", [
         (J + "tgnet/ConnectionsManager.java",
-         r"private void sendRequestInternal\(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken\) \{",
+         r"private void sendRequestInternal\((?:TLObject|TLMethod<\?>) object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken\) \{",
          after("\n        if (org.telegram.messenger.MelgramGhost.intercept(currentAccount, object, onComplete, onCompleteTimestamp)) return;")),
     ])
     ca = J + "ui/ChatActivity.java"
@@ -488,11 +533,11 @@ def patch_features():
          after("\n        if (mode == ChatActivity.MODE_DEFAULT) %s.captureBatch(currentAccount, messages);" % mh)),
     ])
     soft_feature("history_loaded", "история загруженных сообщений", [
-        (ms, r"public void putMessages\(TLRPC\.messages_Messages messages, long dialogId, int load_type, int max_id, boolean createDialog, int mode, long threadMessageId\) \{",
+        (ms, r"public void putMessages\((?:TLRPC\.messages_Messages|TLGen_messages_Messages) messages, long dialogId, int load_type, int max_id, boolean createDialog, int mode, long threadMessageId\) \{",
          after("\n        if (mode == ChatActivity.MODE_DEFAULT && messages != null) %s.captureBatch(currentAccount, messages.messages);" % mh)),
     ])
     soft_feature("history_edit", "история правок", [
-        (ms, r"public void replaceMessageIfExists\(TLRPC\.Message message, ArrayList<TLRPC\.User> users, ArrayList<TLRPC\.Chat> chats, boolean broadcast\) \{",
+        (ms, r"public void replaceMessageIfExists\(TLRPC\.Message message, ArrayList<(?:TLRPC\.User|TLGen_User)> users, ArrayList<(?:TLRPC\.Chat|TLGen_Chat)> chats, boolean broadcast\) \{",
          after("\n        %s.capture(currentAccount, message);" % mh)),
     ])
     soft_feature("history_deleted", "история удаления", [
@@ -694,7 +739,7 @@ def patch_features():
         (pa, r"\n(\s*)usernameRow = -1;", lambda m: m.group(0) + "\n" + m.group(1) + "melgramIdRow = -1;"),
         (pa, r"if \(user != null && username != null\) \{\s*\n\s*usernameRow = rowCount\+\+;\s*\n\s*\}",
          after("\n                if (%s.showProfileId()) melgramIdRow = rowCount++;" % MC)),
-        (pa, r"if \(chatInfo != null && \(!TextUtils\.isEmpty\(chatInfo\.about\) \|\| chatInfo\.location instanceof TLRPC\.TL_channelLocation\) \|\| ChatObject\.isPublic\(currentChat\)\) \{",
+        (pa, r"if \(chatInfo != null && \(!TextUtils\.isEmpty\(chatInfo\.about\) \|\| chatInfo\.location instanceof (?:TLRPC\.TL_channelLocation|TLGen_ChannelLocation_channelLocation)\) \|\| ChatObject\.isPublic\(currentChat\)\) \{",
          lambda m: m.group(0).replace("if (chatInfo != null", "if (%s.showProfileId() || chatInfo != null" % MC, 1)),
         (pa, r"if \(ChatObject\.isPublic\(currentChat\)\) \{\s*\n\s*usernameRow = rowCount\+\+;\s*\n\s*\}",
          after("\n                if (%s.showProfileId()) melgramIdRow = rowCount++;" % MC)),
@@ -771,6 +816,7 @@ def main():
     patch_gradle_compat()
     patch_abis()
     patch_icon()
+    adapt_generated_tl()
     patch_icon_set()
     patch_features()
     patch_updates()

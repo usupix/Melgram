@@ -1,0 +1,198 @@
+name: Melgram 13.5.0 preview (no release)
+on:
+  push:
+    branches: ['test/telegram-13.5.0-port']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: melgram-preview-1350
+  cancel-in-progress: true
+
+env:
+  TELEGRAM_COMMIT: 6121048fa20114a8a44534ffad0758a5587be63d
+  TELEGRAM_VERSION: 13.5.0
+  ACCOUNTS: "6"
+  ABIS: arm64-v8a
+  CONTACT: miku_gf
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Файлы Melgram
+        uses: actions/checkout@v4
+        with:
+          path: kit
+          persist-credentials: false
+
+      - name: Распаковать melgram.zip (если загружен архивом)
+        working-directory: kit
+        run: |
+          if [ ! -f melgram/patch.py ]; then
+            if [ -f melgram.zip ]; then unzip -q -o melgram.zip; else echo "Нет ни папки melgram, ни melgram.zip"; exit 1; fi
+          fi
+          test -f melgram/patch.py
+
+      - name: Проверить ключи
+        env:
+          API_ID: ${{ secrets.API_ID }}
+          API_HASH: ${{ secrets.API_HASH }}
+        run: |
+          if [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
+            echo "::error::Добавь секреты API_ID и API_HASH: Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+
+      - name: Своя иконка (icon.png / icon.jpg в корне репозитория)
+        working-directory: kit
+        run: |
+          for f in icon.png icon.jpg icon.jpeg icon.webp; do
+            if [ -f "$f" ]; then
+              pip install --quiet pillow
+              python3 melgram/make_icons.py "$f" melgram/res
+              echo "Иконка взята из $f"
+              break
+            fi
+          done
+
+      - name: Освободить место на диске
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift || true
+          (sudo fallocate -l 8G /mnt/melgram.swap && sudo chmod 600 /mnt/melgram.swap && sudo mkswap /mnt/melgram.swap && sudo swapon /mnt/melgram.swap) || true
+          df -h / ; free -h
+
+      - name: Скачать зафиксированные исходники Telegram 13.5.0
+        run: |
+          git init -q telegram && cd telegram
+          git remote add origin https://github.com/TelegramMessenger/Telegram-Android.git
+          git fetch -q --depth 1 origin "$TELEGRAM_COMMIT"
+          git checkout -q FETCH_HEAD
+          git submodule update --init --recursive --depth 1 --jobs 8 \
+            || git submodule update --init --recursive --jobs 8
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK и NDK
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+
+      - name: Кэш компиляции C++
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ env.ABIS }}-${{ github.run_id }}
+          restore-keys: ccache-${{ env.ABIS }}-
+
+      - name: Установить ccache
+        run: |
+          sudo apt-get install -y -qq ccache > /dev/null
+          ccache --set-config=max_size=6G
+          ccache --set-config=compiler_check=string:ndk27.2.12479018
+          ccache --zero-stats > /dev/null
+
+      - name: Проверка синтаксиса патчера
+        run: python3 -m py_compile kit/melgram/patch.py
+
+      - name: Превратить Telegram в Melgram
+        id: patch
+        env:
+          MELGRAM_API_ID: ${{ secrets.API_ID }}
+          MELGRAM_API_HASH: ${{ secrets.API_HASH }}
+          MELGRAM_ACCOUNTS: ${{ env.ACCOUNTS }}
+          MELGRAM_ABIS: ${{ env.ABIS }}
+          MELGRAM_BUILD: ${{ github.run_number }}
+          MELGRAM_REPO: ""
+          MELGRAM_PACKAGE: com.melgram.app.preview
+          MELGRAM_NAME: Melgram Test
+          MELGRAM_CONTACT: ${{ env.CONTACT }}
+          MELGRAM_CCACHE: "1"
+        run: |
+          set -o pipefail
+          python3 kit/melgram/patch.py telegram 2>&1 | tee build.log
+          # Missing hooks used to leave APKs apparently working but with missing features.
+          if grep -Fq 'пропущены функции:' build.log; then exit 1; fi
+          grep -Fq 'MelgramSettingsFragment()' telegram/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+          grep -Fq 'UPDATE_URL = "";' telegram/TMessagesProj/src/main/java/org/telegram/messenger/MelgramBuild.java
+          test "$(git -C telegram rev-parse HEAD)" = "$TELEGRAM_COMMIT"
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Сборка APK
+        id: gradle
+        working-directory: telegram
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --stacktrace --continue 2>&1 | tee -a ../build.log
+
+
+      - name: Verify installable artifact, package, version, architecture and signature
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find telegram/TMessagesProj_App/build/outputs/apk -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          mkdir -p out
+          apk=out/Melgram-13.5.0-test-arm64.apk
+          cp "${apks[0]}" "$apk"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/aapt" dump badging "$apk" > /tmp/metadata
+          grep -E "^package: name='com.melgram.app.preview'.*versionName='13.5.0'" /tmp/metadata
+          grep -E "^native-code:.*'arm64-v8a'" /tmp/metadata
+          grep -E '^launchable-activity:' /tmp/metadata
+          (cd out && sha256sum *.apk > SHA256SUMS)
+      - name: Test APK only (do not publish a release or update feed)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Melgram-13.5.0-test-arm64
+          path: out/
+          retention-days: 7
+          if-no-files-found: error
+  launch:
+    name: APK startup smoke test (no real account)
+    needs: preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Melgram-13.5.0-test-arm64
+          path: out
+      - name: Cold-start the uploaded APK on Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$sdk/sdkmanager" "system-images;android-30;google_apis;x86_64" "emulator" >/dev/null
+          echo no | "$sdk/avdmanager" create avd -n melgram -k 'system-images;android-30;google_apis;x86_64' -f
+          "$ANDROID_HOME/emulator/emulator" -avd melgram -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >/tmp/emulator.log 2>&1 &
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed | tr -d "\r" | grep -qx 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb shell getprop ro.product.cpu.abilist | grep -F 'arm64-v8a' || { echo "::error::This system image lacks ARM64 translation; runtime not verified"; exit 1; }
+          apk=out/Melgram-13.5.0-test-arm64.apk
+          adb install --no-streaming "$apk"
+          pkg=com.melgram.app.preview
+          component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -1)
+          [[ "$component" == "$pkg/"* ]]
+          adb shell am start -W -n "$component" | tee /tmp/startup
+          grep -q 'Status: ok' /tmp/startup
+          sleep 12
+          adb shell pidof "$pkg"
+          adb shell dumpsys activity activities | grep -E "(mResumedActivity|topResumedActivity).*com\.melgram\.app\.preview" >/dev/null
+          adb shell uiautomator dump /sdcard/window.xml >/dev/null
+          adb shell cat /sdcard/window.xml | grep -F 'package="com.melgram.app.preview"' >/dev/null
+          echo "Signed ARM64 artifact installed and foregrounded on a fresh Android emulator." >> "$GITHUB_STEP_SUMMARY"
