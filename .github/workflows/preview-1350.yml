@@ -146,11 +146,42 @@ jobs:
           apk=out/Melgram-13.5.0-test-arm64.apk
           cp "${apks[0]}" "$apk"
           tools="$ANDROID_HOME/build-tools/36.0.0"
-          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/apksigner" verify --verbose "$apk" > /tmp/preview-signature.txt
+          grep -Fqx 'Verified using v2 scheme (APK Signature Scheme v2): true' /tmp/preview-signature.txt
           "$tools/aapt" dump badging "$apk" > /tmp/metadata
-          grep -E "^package: name='com.melgram.app.preview'.*versionName='13.5.0'" /tmp/metadata
-          grep -E "^native-code:.*'arm64-v8a'" /tmp/metadata
-          grep -E '^launchable-activity:' /tmp/metadata
+          grep -Fx "native-code: 'arm64-v8a'" /tmp/metadata
+          # aapt's launchable-activity summary omits Telegram's activity-alias.
+          # Inspect the decoded manifest from the signed APK, not the source tree.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" > /tmp/preview-manifest.xml
+          python3 - /tmp/preview-manifest.xml <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          ns = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(sys.argv[1]).getroot()
+          app = root.find("application")
+          def require(value, reason):
+              if not value:
+                  raise SystemExit("APK verification failed: " + reason)
+
+          require(root.get("package") == "com.melgram.app.preview", "unexpected application ID")
+          require(root.get(ns + "versionName") == "13.5.0", "unexpected version name")
+          require(app is not None and app.get(ns + "enabled", "true") == "true", "application missing or disabled")
+          target = "org.telegram.ui.LaunchActivity"
+          require(any(a.get(ns + "name") == target and a.get(ns + "enabled", "true") == "true"
+                      for a in app.findall("activity")), "target activity missing or disabled")
+          alias_name = "org.telegram.messenger.DefaultIcon"
+          alias = next((a for a in app.findall("activity-alias") if a.get(ns + "name") == alias_name), None)
+          require(alias is not None and alias.get(ns + "targetActivity") == target
+                  and alias.get(ns + "enabled", "true") == "true" and alias.get(ns + "exported") == "true",
+                  "expected default launcher alias missing, disabled, not exported, or points elsewhere")
+          def names(f, tag):
+              return {entry.get(ns + "name") for entry in f.findall(tag)}
+          require(any("android.intent.action.MAIN" in names(f, "action") and
+                      "android.intent.category.LAUNCHER" in names(f, "category") for f in alias.findall("intent-filter")),
+                  "default launcher alias has no matching MAIN/LAUNCHER intent filter")
+          print("Verified packaged MAIN/LAUNCHER alias:", alias_name, "->", target)
+          PY
           (cd out && sha256sum *.apk > SHA256SUMS)
       - name: Test APK only (do not publish a release or update feed)
         uses: actions/upload-artifact@v4
@@ -184,10 +215,12 @@ jobs:
           adb shell input keyevent 82
           adb shell getprop ro.product.cpu.abilist | grep -F 'arm64-v8a' || { echo "::error::This system image lacks ARM64 translation; runtime not verified"; exit 1; }
           apk=out/Melgram-13.5.0-test-arm64.apk
+          (cd out && sha256sum --check SHA256SUMS)
           adb install --no-streaming "$apk"
           pkg=com.melgram.app.preview
-          component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -1)
+          component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$pkg" | tr -d '\r' | tail -1)
           [[ "$component" == "$pkg/"* ]]
+          trap 'echo "::group::Startup diagnostics"; adb shell logcat -b crash -d -t 100 || true; echo "::endgroup::"' ERR
           adb shell am start -W -n "$component" | tee /tmp/startup
           grep -q 'Status: ok' /tmp/startup
           sleep 12
